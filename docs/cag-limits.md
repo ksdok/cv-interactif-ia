@@ -61,6 +61,13 @@ persona + CV prefix, see GEO-08g), and 36/36 hits, ~2,739 cached tokens
 
 Stay in CAG while `data/cv.md` remains compact and stable.
 
+**The same threshold applies to both CAG endpoints since ARCH-001**: the chat
+(`/api/chat`) *and* the job matcher (`/api/job-match`) follow `CV_CONTEXT_SOURCE`,
+so the CV size that makes CAG unwise also makes it unwise for the job matcher —
+not just for the chat. Going back to RAG for the job matcher alone is a one-line
+rollback (`CV_CONTEXT_SOURCE = 'rag'`), which restores the Supabase top-10
+retrieval and its `503 RAG_UNAVAILABLE` degradation.
+
 | CV size | Decision |
 |---:|---|
 | <= 10K tokens (~40K chars) | Stay in CAG by default |

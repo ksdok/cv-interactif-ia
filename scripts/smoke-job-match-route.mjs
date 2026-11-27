@@ -5,13 +5,19 @@
  *
  * Différence avec `smoke-job-match.mjs` : ce script n'appelle pas le provider
  * lui-même. Il suppose un serveur de dev joignable (voir « Usage ») et fait un POST réel sur
- * `/api/job-match` (pipeline complet : rate limit → CSRF → validation → RAG →
- * provider), en FR et EN, puis valide la forme de la réponse HTTP et du JSON.
+ * `/api/job-match` (pipeline complet : rate limit → CSRF → validation → contexte
+ * (`CV_CONTEXT_SOURCE`) → provider), en FR et EN, puis valide la forme de la réponse HTTP et du JSON.
  * C'est la vérification que le modèle livré répond bien **à travers la route**,
  * et non seulement via un prompt miré.
  *
+ * ARCH-001 : le contexte CV suit `CV_CONTEXT_SOURCE`. Au nominal (`cag`, défaut
+ * du repo) la route ne contacte **pas** Supabase — ce smoke passe donc sans
+ * configuration Supabase, ce qui en fait la preuve du critère 1 de la spec.
+ *
  * Pourquoi un script et pas un test Vitest : la CI tourne sans aucun secret
- * (`CONTEXT.md` §9) et cette fumée consomme de vrais appels provider + Supabase.
+ * (`CONTEXT.md` §9) et cette fumée consomme de vrais appels provider ; seuls les
+ * accès Supabase ont lieu en mode `rag` (plus aucun au nominal `cag` depuis
+ * ARCH-001).
  *
  * Usage :
  *   node scripts/smoke-job-match-route.mjs
@@ -62,8 +68,9 @@ function parseArgs() {
     else if (arg === '--help' || arg === '-h') {
       console.log(`Usage: node scripts/smoke-job-match-route.mjs [--base http://localhost:3000] [--lang fr|en|both] [--out scripts/results/smoke-job-match-route.json]
 
-Fait un POST réel sur /api/job-match (CSRF + rate limit + RAG + provider) en fr et en
-et vérifie la forme de la réponse. Le serveur de dev doit déjà tourner.`)
+Fait un POST réel sur /api/job-match (CSRF + rate limit + contexte + provider) en fr et en
+et vérifie la forme de la réponse. Le serveur de dev doit déjà tourner.
+Le contexte CV suit CV_CONTEXT_SOURCE : au nominal (cag, défaut), aucun accès Supabase requis.`)
       process.exit(0)
     }
   }
@@ -196,7 +203,8 @@ async function main() {
         generatedAt: new Date().toISOString(),
         base: config.base,
         note:
-          'POST réel sur /api/job-match (pipeline route complet : rate limit → CSRF → validation → RAG → provider). ' +
+          'POST réel sur /api/job-match (pipeline route complet : rate limit → CSRF → validation → contexte CV → provider). ' +
+          'Le contexte suit CV_CONTEXT_SOURCE (cag = CV complet sans Supabase ; rag = extraits Supabase). ' +
           'Complète scripts/smoke-job-match.mjs, qui est provider-direct (prompt miré).',
         jobDescription: JOB_DESCRIPTION,
         reports,
