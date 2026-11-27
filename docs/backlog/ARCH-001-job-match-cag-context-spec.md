@@ -1,6 +1,8 @@
 # ARCH-001 — `/api/job-match` suit `CV_CONTEXT_SOURCE` : suppression du trajet Supabase nominal
 
-> **Statut : VALIDÉE — validation opérateur le 2026-11-27** (les 3 questions §10 tranchées à la validation ; statut de livraison à basculer après `/dev`)
+> **Statut : VALIDÉE — livraison partielle** (validation opérateur le 2026-11-27 ; cycle `/dev` livré le 2026-11-27 — clôture conditionnée aux vérifications manuelles 2, 3 et 5 du §6, pattern PRIV-001 : le ticket ne se coche pas)
+>
+> **Livraison** : branche `arch-001-job-match-cag-context` (créée depuis `main` @ `d65bac6` ; `44d6cb6` `feat(arch-001)` 8 fichiers +117/−55, `14059a6` `fix(review)` 2 fichiers +3/−3, `fc9f914` `fix(review)` 1 fichier +3/−2), **fusionnée sur `main` et poussée sur `origin/main` le 2026-11-27** (cycle `/dev` : commit docs + merge + push automatiques ; pas de `--force`, aucun déploiement manuel — Vercel déploie automatiquement au push de `main`), branche locale conservée. `app/api/job-match/route.ts` dispatche sur `CV_CONTEXT_SOURCE` : `cag` (défaut) → `buildCvContextBlock(getCVContext())`, aucun appel réseau ; `rag` → chemin historique inchangé byte-à-byte (`503 RAG_UNAVAILABLE` préservé). Revue glm-reviewer (contexte frais) **3 cycles** : cycle 1 « CORRECTIONS PROPOSÉES » 0 bloquant / 0 majeur / 3 mineurs / 1 suggestion (mineurs 1-2 appliqués, suggestion reportée car préexistante à `d65bac6` et hors diff), cycle 2 1 mineur appliqué, **cycle 3 « PROPRE » (0 finding)**. Tests mesurés : lint 0/0, type-check exit 0, `npm test` **108/108 (7 fichiers, 177 ms)** (baseline inchangée, 0 nouveau test), build secret-free **16 pages** ; smoke route **2/2 conformes** (fr 200 4 631 ms / en 200 3 434 ms, overall 97 %/97 %) avec env Supabase morte — 0 ligne `Retrieving CV from RAG` côté serveur, 0 appel réseau Supabase ; smoke provider-direct **2/2 langues conformes** (fr 3 797 ms / en 3 629 ms, overall 97 %/97 %, reasoning 0 token) ; convergence prompt route ↔ smoke **byte-identique** (10 802/10 803 octets). **Reste opérateur** : vérifications manuelles 2, 3 et 5 du §6 — cycle livré sans validation d'exécution (PROC-007).
 >
 > **Ticket proposé** : ARCH-001 · **Date** : 2026-11-27 · **Backlog** : Architecture / tech · **Base de code** : `main` @ `a348a53`
 > Taille S · Source : vérification du 2026-11-27 (smoke route `503 RAG_UNAVAILABLE` avec env Supabase obsolète ; précédent BUG-010) · Priorité : 🟠 Haute (le job matcher est mort dès que Supabase l'est, et son env locale l'est déjà)
@@ -123,6 +125,40 @@ Un second reviewer (`deepseek-v4.1-flash`, cycle intermédiaire, run non retenu 
 Aucun bloquant, aucun majeur. Findings re-vérifiés par le parent avant application.
 
 **Re-cycle 2 (contexte frais, dernier du budget), 2026-11-27 — verdict « AMENDEMENTS PROPOSÉS » (0 bloquant, 0 majeur, 2 mineurs, 1 suggestion)** — ~40 citations re-vérifiées par le reviewer (2 dérives d'une ligne/étiquette sur l'ensemble) ; amendements des cycles précédents constatés réellement appliqués. 3 findings intégrés : [mineur] bloc 503 réel `route.ts:185-195` (garde `if` à `:185`, pas `:186` — corrige aussi l'assertion « toutes les citations exactes » du re-cycle 1) ; [mineur] `JOB_MATCHER.md:144` est le bullet « Uses Existing Systems », pas un step du flow (étiquette corrigée) ; [suggestion] critère 2 borné au mode `cag`. Aucun finding refusé. **Budget des re-cycles épuisé (2/2) — reste 0 bloquant, 0 majeur, 0 mineur non appliqué : la suite (doc-writer, commit) attend l'arbitrage de l'opérateur.**
+
+## 13. Livraison
+
+**Statut** : **livraison partielle** — code livré et fusionné, clôture conditionnée aux vérifications manuelles 2, 3 et 5 du §6 (pattern PRIV-001). Validation de la spec par l'opérateur : 2026-11-27 (§10 tranché à cette date).
+
+**Branche et commits** : `arch-001-job-match-cag-context`, créée depuis `main` @ `d65bac6`.
+
+| Commit | Message | Empreinte |
+| --- | --- | --- |
+| `44d6cb6` | `feat(arch-001)` — dispatch `CV_CONTEXT_SOURCE` + scripts + docs | 8 fichiers, +117/−55 |
+| `14059a6` | `fix(review)` — `\n` du prompt `rag` rétabli + prose du `smoke-job-match-route.mjs` | 2 fichiers, +3/−3 |
+| `fc9f914` | `fix(review)` — prose liant appels provider et mode `rag` (n° 2) | 1 fichier, +3/−2 |
+
+**Contenu livré** : `app/api/job-match/route.ts` (dispatch `cag` → `buildCvContextBlock(getCVContext())` sans appel réseau ; `rag` → chemin historique inchangé byte-à-byte, `503 RAG_UNAVAILABLE` préservé), `scripts/smoke-job-match.mjs` (prompt miroir par **import** de `buildCvContextBlock`, fin du hardcode), `scripts/smoke-job-match-route.mjs` (proses alignées, zéro logique), `README.md` (:16, :116-123, :219), `architecture.md` (:21, :40, :88-91), `docs/features/JOB_MATCHER.md` (rescopa `rag`/`cag`, erreurs préexistantes volontairement préservées), `CONTEXT.md` (§1 bullet Job Matcher), `docs/cag-limits.md` (le seuil > 10K conditionne les deux endpoints). Hors-scope inviolé : `lib/i18n/`, `components/JobMatcher.tsx`, `lib/modelConfig.ts`, `lib/rag.ts`, `lib/supabase.ts` ; aucun test unitaire touché ni créé.
+
+**Résumé de revue** — glm-reviewer, contexte frais, 3 cycles :
+
+1. Cycle 1, « CORRECTIONS PROPOSÉES » : 0 bloquant / 0 majeur / 3 mineurs / 1 suggestion. Mineur 1 (`route.ts:213`, `\n` du prompt `rag` rétabli pour la byte-identité, décision 1) et mineur 2 (prose inversée du `smoke-job-match-route.mjs`) **appliqués** (reco « APPLIQUER » du coder + arbitrage parent).
+2. Cycle 2, « CORRECTIONS PROPOSÉES » : 1 mineur — qualificatif de la prose `smoke-route` se greffant sur le provider au lieu de Supabase — **appliqué** (arbitrage parent : patch fourni, risque nul, sujet même du ticket).
+3. Cycle 3 : **« PROPRE » — 0 finding, rien à reporter**.
+
+**Suggestion reportée** : commentaire dupliqué, **préexistant à `d65bac6`** — reportée car **caduque (hors du diff du ticket)**.
+
+**Verdicts de tests mesurés** (session du 2026-11-27, post-corrections) :
+
+- lint **0/0**, type-check **exit 0**, `npm test` **108/108 (7 fichiers, 177 ms)** — baseline inchangée, build secret-free **16 pages**.
+- Critère 1 — `scripts/smoke-job-match-route.mjs` : **2/2 conformes** (fr `200` 4 631 ms / en `200` 3 434 ms, overall 97 %/97 %) contre un serveur dev à env Supabase morte : 0 ligne `Retrieving CV from RAG` dans les logs serveur, **0 appel réseau Supabase**.
+- Critère 2 — `scripts/smoke-job-match.mjs` (provider-direct) : **2/2 langues conformes** (fr 3 797 ms / en 3 629 ms, overall 97 %/97 %, reasoning 0 token) ; convergence prompt route ↔ smoke **byte-identique** (10 802/10 803 octets).
+
+**Escalades coder et résolutions** : les vérifications 2 (bascule `rag` → 503) et 3 (`data/cv.md` renommé → 500 `SERVER`) ne sont pas exécutables par l'agent (elles éditeraient `lib/modelConfig.ts`, hors scope, et exigent le cache mémoire + le serveur dev de l'opérateur) → **restent opérateur** ; le smoke route a été exécuté contre le serveur dev préexistant (env du repo, Supabase morte `NXDOMAIN` — la condition « sans Supabase » est satisfaite) ; la vérification 5 (fidélité de l'analyse) est un **jugement humain** → **opérateur**.
+
+**État git** : branche de code à 3 commits, **fusionnée sur `main` et poussée sur `origin/main` le 2026-11-27** (cycle `/dev`, commit docs + merge + push automatiques ; **pas de `--force`**) ; branche locale conservée. Aucun déploiement manuel — Vercel déploie automatiquement au push de `main` (comportement du repo).
+
+**Clôture** : le ticket **ne se coche pas** — « cycle livré sans validation d'exécution (PROC-007) » : les vérifications manuelles 2, 3 et 5 du §6 restent à faire par l'opérateur. Le provisionnement Supabase (option `rag`) est reporté à **INFRA-12**, non bloquant (trajet nominal `cag` sans Supabase).
 
 ## Sources
 
