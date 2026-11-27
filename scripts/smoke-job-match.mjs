@@ -15,10 +15,16 @@
  * ferait échouer dans un runner nu. Le test de fumée reste donc un script local,
  * comme le banc.
  *
- * Déviation assumée : le contexte CV vient de `data/cv.md` (CAG) et non des
- * extraits RAG de Supabase, et le prompt est **miré** depuis
+ * Déviation assumée (avant ARCH-001) : le contexte CV venait de `data/cv.md` (CAG)
+ * et non des extraits RAG de Supabase, et le prompt était **miré** depuis
  * `app/api/job-match/route.ts` (garder les deux en phase). L'objet mesuré ici est
  * la conformité JSON et le budget de raisonnement du modèle, pas la chaîne RAG.
+ *
+ * ARCH-001 : au nominal (`CV_CONTEXT_SOURCE = 'cag'`, défaut du repo), la route
+ * utilise exactement le même contexte — le bloc CV n'est plus hardcodé ici, il
+ * est **importé** de `lib/systemPrompt.mjs` (`buildCvContextBlock`), comme le
+ * fait déjà `scripts/measure-cv-tokens.mjs`. Le template du prompt reste miré
+ * depuis la route, mais la zone CV n'a plus qu'une seule définition.
  *
  * Usage :
  *   node scripts/smoke-job-match.mjs                      # modèle courant, fr + en
@@ -29,6 +35,7 @@ import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs'
 import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import OpenAI from 'openai'
+import { buildCvContextBlock } from '../lib/systemPrompt.mjs'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const ROOT = resolve(__dirname, '..')
@@ -114,7 +121,11 @@ Le modèle par défaut est lu dans lib/modelConfig.ts.`)
   return config
 }
 
-// Prompt miré depuis `app/api/job-match/route.ts` (garder les deux en phase).
+// Template miré depuis `app/api/job-match/route.ts` (garder les deux en phase).
+// Le bloc de contexte CV, lui, n'est plus dupliqué : il vient de
+// `buildCvContextBlock()` (ARCH-001, décision 3), exactement comme la route en
+// mode `cag`. Seule la zone CV est partagée par import ; ce template doit rester
+// identique à celui de la route (critère 2 de la spec).
 function buildAnalysisPrompt(cvContext, jobDescription, languageName) {
   return `You are a professional career guidance expert. Analyze the match between the candidate's CV and the job description.
 
@@ -245,7 +256,9 @@ async function main() {
 
   const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY })
   const cvContent = readFileSync(resolve(ROOT, 'data/cv.md'), 'utf8')
-  const cvContext = `USER CV INFORMATION:\n\n[1] ${cvContent.trim()}`
+  // ARCH-001, décision 3 : même bloc CV que la route en mode `cag` — import
+  // partagé, plus de hardcode du format « USER CV INFORMATION [n] ».
+  const cvContext = buildCvContextBlock(cvContent)
 
   console.log(`[smoke-job-match] modèle=${config.model} · langues=${config.langs.join(', ')}`)
   const reports = []

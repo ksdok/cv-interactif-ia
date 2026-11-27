@@ -18,7 +18,7 @@ CV interactif bilingue (FR/EN) avec chat IA (« Nicky ») et job matcher, déplo
 - **Framework** : Next.js 16 (App Router, Turbopack), React 19, TypeScript strict
 - **Styling** : Tailwind CSS 4, design éditorial monochrome (tokens dans `app/globals.css`)
 - **IA** : multi-provider avec fallback — OpenAI (actif, GPT-6 Luna, `reasoning_effort: none`) → Gemini 3.5 Flash
-- **Contexte chat** : CAG par défaut (CV complet injecté depuis `data/cv.md`), RAG optionnel
+- **Contexte chat** : CAG par défaut (CV complet injecté depuis `data/cv.md`), RAG optionnel — switch `CV_CONTEXT_SOURCE` partagé par `/api/chat` **et** `/api/job-match`
 - **RAG / embeddings** : Supabase (pgvector) + OpenAI `text-embedding-3-small`
 - **i18n** : routing `app/[lang]/` + dictionnaires maison `lib/i18n/` (pas de next-intl)
 - **Tests** : Vitest 5 (Node environment, `vite-tsconfig-paths`)
@@ -37,7 +37,7 @@ cv-interactif-ia/
 │   │   └── cv/page.tsx          # CV statique indexable (SEO-03 + GEO-08h)
 │   ├── api/
 │   │   ├── chat/route.ts        # Chat IA (pipeline CAG/RAG + provider + fallback)
-│   │   ├── job-match/route.ts   # Analyse CV ↔ offre d'emploi (toujours en RAG)
+│   │   ├── job-match/route.ts   # Analyse CV ↔ offre d'emploi (suit `CV_CONTEXT_SOURCE`)
 │   │   ├── csp-report/route.ts  # Collecte des rapports de violation CSP
 │   │   └── health/route.ts      # Health check
 │   ├── layout.tsx               # Layout racine : token CSRF, métadonnées FR fallback
@@ -86,7 +86,9 @@ POST → rateLimit (200/j/IP, mémoire) → CSRF → validation input
 ```
 
 ### Job matcher (`/api/job-match`)
-Toujours en RAG (Supabase) ; partage `PROVIDERS` de `modelProviders.ts`.
+Suit `CV_CONTEXT_SOURCE` (`cag` par défaut, `rag` en option) ; partage `PROVIDERS` de `modelProviders.ts`.
+En mode `cag` la route ne contacte ni Supabase ni le service d'embeddings ; en mode
+`rag` elle conserve la dégradation BUG-010 (`503 { errorCode: 'RAG_UNAVAILABLE' }`).
 Composant `JobMatcher` en import dynamique `next/dynamic` (PERF-001).
 
 ### Requête entrante (`proxy.ts`)

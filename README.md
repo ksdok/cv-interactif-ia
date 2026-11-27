@@ -13,7 +13,7 @@ Live: [kimsandok.com](https://kimsandok.com) (canonical) · [cv-interactif-ia.ve
 ## Features
 
 - **AI Chat (Nicky)** — Collapsible chat section powered by CAG by default, with RAG fallback available. Expands inline on first message.
-- **Configurable CV Context** — Switch `/api/chat` between local CV file CAG and Supabase RAG via `CV_CONTEXT_SOURCE` in `lib/modelConfig.ts`.
+- **Configurable CV Context** — Switch **both** `/api/chat` and `/api/job-match` between local CV file CAG and Supabase RAG via `CV_CONTEXT_SOURCE` in `lib/modelConfig.ts`.
 - **Multi-Provider AI** — Supports OpenAI and Gemini with automatic fallback. Switch providers by editing one line in `lib/modelConfig.ts`.
 - **Job Matcher** — Paste any job description to get an AI-powered CV match analysis (overall %, skills %, experience %, strengths, improvements).
 - **Projects page (PROJ-001)** — Bilingual `/fr/projets` + `/en/projets` hub with a detail page per featured project (`/[lang]/projets/[slug]`); editorial source in `content/projects.ts`, enriched with live GitHub metadata (stars, language, topics, last activity) via `lib/github.ts` (Data Cache + in-process negative memo). No images (CSP-safe), JSON-LD `ItemList`/`SoftwareSourceCode` with nonce.
@@ -113,11 +113,14 @@ export const MODEL_CONFIG = {
 
 The fallback chain is applied automatically — if the active provider fails, the next in the list is tried.
 
-`CV_CONTEXT_SOURCE` only affects `/api/chat`:
-- `cag` (default): loads the full CV from `data/cv.md` and injects it into the system prompt.
+`CV_CONTEXT_SOURCE` drives **both** endpoints (`/api/chat` and `/api/job-match`):
+- `cag` (default): loads the full CV from `data/cv.md` and injects it into the prompt — no Supabase call, no embedding.
 - `rag`: retrieves the top CV snippets from Supabase using embeddings.
 
-`/api/job-match` continues to use RAG/Supabase retrieval.
+In `rag` mode `/api/job-match` keeps its historical degradation: an unavailable or
+empty RAG answers `503 { errorCode: 'RAG_UNAVAILABLE' }`. In `cag` mode that code is
+unreachable, and a missing/unreadable `data/cv.md` answers the generic
+`500 { errorCode: 'SERVER' }`.
 
 ### Model and reasoning effort (MODEL-004)
 
@@ -213,7 +216,7 @@ cv-interactif-ia/
 ├── scripts/
 │   ├── bench-models.mjs           # Model A/B bench — TTFT, cost, fidelity, off-topic gate (MODEL-004)
 │   ├── smoke-job-match.mjs        # /api/job-match JSON smoke test, fr + en (MODEL-004, provider-direct)
-│   ├── smoke-job-match-route.mjs  # /api/job-match smoke **through the route** (CSRF + RAG), fr + en
+│   ├── smoke-job-match-route.mjs  # /api/job-match smoke **through the route** (CSRF + context + provider), fr + en
 │   ├── chat-response.mjs          # Decodes the /api/chat NDJSON body (shared by the scripts below)
 │   ├── validate-cag.mjs           # CAG validation questionnaire
 │   ├── measure-cache.mjs          # Provider cache hit measurement

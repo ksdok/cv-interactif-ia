@@ -15,7 +15,7 @@ dans les données réelles du CV (CAG par défaut, RAG Supabase en fallback conf
 - **Stack** : Next.js 16 (App Router, Turbopack) · TypeScript · Tailwind CSS 4 · Supabase (pgvector) · Vercel
 - **IA** : OpenAI **GPT-6 Luna** (**actif**, `reasoning_effort: 'none'` épinglé — MODEL-004 livré le 2026-09-25) + Gemini 3.5 Flash (fallback) — commutateur dans `lib/modelConfig.ts`. Coût mesuré **×14,4** vs `gpt-5.4-mini` (tarifs officiels ≈ ×11,6 ; écart = tokens de sortie 63 vs 78) ; **rollback** : repasser `model` à `'gpt-5.4-mini'` dans `lib/modelConfig.ts` (une ligne)
 - **Chat** : `/api/chat` — contexte CAG depuis `data/cv.md` (défaut) ou RAG Supabase
-- **Job Matcher** : `/api/job-match` — reste sur RAG/Supabase quel que soit `CV_CONTEXT_SOURCE`
+- **Job Matcher** : `/api/job-match` — suit `CV_CONTEXT_SOURCE` (`cag` par défaut : CV complet, aucun appel Supabase ; `rag` en option : extraits Supabase)
 - **Package manager** : **npm** (pas pnpm/yarn)
 
 ## 2. Fichiers à lire dans cet ordre

@@ -3,15 +3,22 @@
 
   Purpose:
   - Analyzes how well a user's CV matches a job description
-  - Uses RAG to retrieve relevant CV snippets
+  - Builds the CV context according to `CV_CONTEXT_SOURCE` (ARCH-001) : CAG
+    (full CV from `data/cv.md`) by default, RAG snippets from Supabase when
+    the switch is set to `'rag'`
   - Uses the configured AI provider to perform semantic matching and analysis
 
   High-level flow:
   1. Validate input (job description length, format, `language` — GEO-08g)
   2. Check rate limit (50 requests per day per IP — pool partagé chat + job-match)
-  3. Retrieve user's CV from vector database (RAG search)
+  3. Build the CV context per `CV_CONTEXT_SOURCE` : CAG (no network) or RAG
+     (Supabase pgvector search, 503 `RAG_UNAVAILABLE` when unavailable)
   4. Call AI provider API to analyze match between CV and job
   5. Parse response and return structured results
+
+  ARCH-001 : le trajet nominal (`cag`, défaut du repo) n'appelle plus Supabase
+  ni le moindre embedding — le job matcher cesse d'être le seul endpoint
+  inconditionnellement dépendant de Supabase (BUG-010, env locale NXDOMAIN).
 
   GEO-08g (F9) : le client (JobMatcher.tsx) envoie déjà `language` depuis
   GEO-08b, mais la route l'ignorait — `/fr` affichait donc une UI FR avec une
@@ -33,6 +40,9 @@ import { verifyCSRFToken, getCSRFTokenFromRequest, CSRF_COOKIE_CONFIG } from '@/
 import { cookies } from 'next/headers'
 import { generateJobMatchResponse } from '@/lib/modelProviders'
 import { resolveResponseLanguage } from '@/lib/validation'
+import { CV_CONTEXT_SOURCE } from '@/lib/modelConfig'
+import { getCVContext } from '@/lib/cvContext'
+import { buildCvContextBlock } from '@/lib/systemPrompt.mjs'
 import { captureException } from '@sentry/nextjs'
 
 // Input validation constraints
@@ -179,30 +189,43 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Invalid input', errorCode: 'VALIDATION' }, { status: 400 })
     }
 
-    // Retrieve user's CV from RAG database
-    console.log('Retrieving CV from RAG database...')
-    const cvSnippets = await searchDocuments(trimmedJob, 10) // Retrieve top relevant CV snippets for this job description
+    // Build the CV context per `CV_CONTEXT_SOURCE` (ARCH-001).
+    // Same switch as /api/chat (app/api/chat/route.ts:55-84) — routing lives
+    // only in lib/modelConfig.ts (architecture.md §5-4).
+    let cvContext: string
+    if (CV_CONTEXT_SOURCE === 'rag') {
+      // Option RAG : comportement historique inchangé (BUG-010 préservé).
+      console.log('Retrieving CV from RAG database...')
+      const cvSnippets = await searchDocuments(trimmedJob, 10) // top relevant snippets
 
-    if (!cvSnippets || cvSnippets.length === 0) {
-      // BUG-010 — un RAG vide/indisponible n'est pas un « bug serveur » (500) :
-      // c'est un état dégradé récupérable. 503 + errorCode dédié, mappé côté
-      // client par `dictionary.apiErrors` (contrat §6.5 : même forme {error, errorCode}).
-      console.warn('No CV data found in database — RAG unavailable')
-      return NextResponse.json(
-        { error: 'RAG temporarily unavailable', errorCode: 'RAG_UNAVAILABLE' },
-        { status: 503 },
-      )
-    }
+      if (!cvSnippets || cvSnippets.length === 0) {
+        // BUG-010 — un RAG vide/indisponible n'est pas un « bug serveur » (500) :
+        // c'est un état dégradé récupérable. 503 + errorCode dédié, mappé côté
+        // client par `dictionary.apiErrors` (contrat §6.5 : même forme {error, errorCode}).
+        console.warn('No CV data found in database — RAG unavailable')
+        return NextResponse.json(
+          { error: 'RAG temporarily unavailable', errorCode: 'RAG_UNAVAILABLE' },
+          { status: 503 },
+        )
+      }
 
-    // Build CV context from retrieved snippets
-    console.log(`Retrieved ${cvSnippets.length} CV snippets`)
-    let cvContext = 'USER CV INFORMATION:\n'
-    interface CVDocument {
-      content?: string
+      console.log(`Retrieved ${cvSnippets.length} CV snippets`)
+      cvContext = 'USER CV INFORMATION:'
+      interface CVDocument {
+        content?: string
+      }
+      cvSnippets.forEach((doc: CVDocument, index: number) => {
+        cvContext += `\n[${index + 1}] ${doc.content || ''}`
+      })
+    } else {
+      // CAG (défaut) : CV complet, aucun appel réseau (ARCH-001).
+      // `getCVContext()` lève si `data/cv.md` est absent/vide → catch global
+      // plus bas → 500 `{ errorCode: 'SERVER' }` (question §10-2 tranchée).
+      // `buildCvContextBlock()` est le point de composition unique partagé avec
+      // /api/chat et scripts/smoke-job-match.mjs (décisions 2 et 3).
+      console.log('Loading full CV context from data/cv.md (CAG mode).')
+      cvContext = buildCvContextBlock(getCVContext())
     }
-    cvSnippets.forEach((doc: CVDocument, index: number) => {
-      cvContext += `\n[${index + 1}] ${doc.content || ''}`
-    })
 
     // Call the configured AI provider (with automatic fallback).
     // To change provider or model: edit lib/modelConfig.ts → ACTIVE_PROVIDER_JOB_MATCH

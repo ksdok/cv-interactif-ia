@@ -112,8 +112,9 @@ Click the analyze button. The system processes your CV against the job posting i
   1. Extract client IP for rate limiting
   2. Check rate limit (return 429 if exceeded)
   3. Validate job description length/format
-  4. Retrieve CV context via RAG system
-  5. Call Claude API with CV + job description
+  4. Build the CV context per `CV_CONTEXT_SOURCE` (ARCH-001): full CV from
+     `data/cv.md` when `cag` (default, no network), top snippets via RAG when `rag`
+  5. Call the configured AI provider with CV + job description
   6. Parse and validate response
   7. Return analysis results
 
@@ -141,7 +142,9 @@ import JobMatcher from './JobMatcher'
 ```
 
 #### Uses Existing Systems
-- **RAG System** (`lib/rag.ts`) - Retrieves top 10 relevant CV sections
+- **CV context dispatch** (`lib/modelConfig.ts` `CV_CONTEXT_SOURCE` + `lib/cvContext.ts`)
+  - `cag` (default): full CV from `data/cv.md` via `buildCvContextBlock()` — no Supabase call
+  - `rag`: top 10 relevant CV sections from the RAG system (`lib/rag.ts`)
 - **Rate Limiting** (`lib/rateLimit.ts`) - Enforces 200 requests/day limit
 - **Claude API** - Uses existing Anthropic configuration
 - **CSRF Protection** - Validates tokens on every request
@@ -194,7 +197,8 @@ import JobMatcher from './JobMatcher'
 
 ### Performance Characteristics
 
-- **RAG retrieval:** <500ms (top 10 results)
+- **CV context (default `cag`):** local file read from the in-memory cache — no network round trip
+- **CV context (`rag` only):** RAG retrieval <500ms (top 10 results)
 - **Claude API call:** <1500ms
 - **Total response time:** ~2 seconds typical
 - **Modal render:** Instant (client-side)
@@ -241,7 +245,8 @@ import JobMatcher from './JobMatcher'
 ### API Costs
 
 Per job match analysis:
-- RAG embedding/search: ~$0.00002 (OpenAI)
+- CV context, default `cag`: no embedding/search cost (the full CV is already in the prompt)
+- CV context, `rag` only: RAG embedding/search ~$0.00002 (OpenAI)
 - Claude API call: ~$0.0003
 - **Total:** ~$0.0003 per analysis (~$0.30 per 1000 analyses)
 
@@ -316,17 +321,19 @@ x-ratelimit-reset: 2025-11-11T00:00:00.000Z
 
 ### Environment Variables Required
 - `ANTHROPIC_API_KEY` - Claude API key
-- `OPENAI_API_KEY` - For RAG embeddings
-- `NEXT_PUBLIC_SUPABASE_URL` - Vector database
-- `SUPABASE_SERVICE_ROLE_KEY` - Database access
+- `OPENAI_API_KEY` - Provider key; also required for RAG embeddings **only when
+  `CV_CONTEXT_SOURCE = 'rag'`** (the default `cag` path never embeds)
+- `NEXT_PUBLIC_SUPABASE_URL` - Vector database — **only when `CV_CONTEXT_SOURCE = 'rag'`**
+- `SUPABASE_SERVICE_ROLE_KEY` - Database access — **only when `CV_CONTEXT_SOURCE = 'rag'`**
 
 ### Vercel Deployment
 Set all environment variables in Vercel project settings. The feature integrates with existing deployment without additional configuration.
 
 ### Database Requirements
-- Supabase with pgvector extension
-- CV vectors embedded and stored
-- `searchDocuments()` function available in RAG system
+- **Only when `CV_CONTEXT_SOURCE = 'rag'`** (the default `cag` needs no database):
+  - Supabase with pgvector extension
+  - CV vectors embedded and stored
+  - `searchDocuments()` function available in RAG system
 
 ---
 
