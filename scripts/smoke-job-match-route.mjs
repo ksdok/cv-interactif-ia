@@ -15,8 +15,9 @@
  * configuration Supabase, ce qui en fait la preuve du critère 1 de la spec.
  *
  * Pourquoi un script et pas un test Vitest : la CI tourne sans aucun secret
- * (`CONTEXT.md` §9) et cette fumée consomme de vrais appels provider (uniquement
- * en mode `rag` — plus aucun accès Supabase au nominal `cag` depuis ARCH-001).
+ * (`CONTEXT.md` §9) et cette fumée consomme de vrais appels provider ; seuls les
+ * accès Supabase ont lieu en mode `rag` (plus aucun au nominal `cag` depuis
+ * ARCH-001).
  *
  * Usage :
  *   node scripts/smoke-job-match-route.mjs
