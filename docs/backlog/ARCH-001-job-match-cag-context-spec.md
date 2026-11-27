@@ -1,6 +1,6 @@
 # ARCH-001 — `/api/job-match` suit `CV_CONTEXT_SOURCE` : suppression du trajet Supabase nominal
 
-> **Statut : PROPOSÉE — pending validation utilisateur (2026-11-27)**
+> **Statut : VALIDÉE — validation opérateur le 2026-11-27** (les 3 questions §10 tranchées à la validation ; statut de livraison à basculer après `/dev`)
 >
 > **Ticket proposé** : ARCH-001 · **Date** : 2026-11-27 · **Backlog** : Architecture / tech · **Base de code** : `main` @ `a348a53`
 > Taille S · Source : vérification du 2026-11-27 (smoke route `503 RAG_UNAVAILABLE` avec env Supabase obsolète ; précédent BUG-010) · Priorité : 🟠 Haute (le job matcher est mort dès que Supabase l'est, et son env locale l'est déjà)
@@ -34,7 +34,7 @@ Le chat répond à « quelles sont tes compétences ? » avec le CV complet ; le
 - `scripts/smoke-job-match-route.mjs` — smoke route-level (CSRF + rate limit + RAG + provider, fr/en) : exige Supabase en état. Ne passera en CAG que si la route ne contacte plus Supabase.
 - Côté client : `components/JobMatcher.tsx:112-119` mappe `errorCode` → `dictionary.apiErrors`. `RAG_UNAVAILABLE` reste un code valide tant que le chemin `rag` existe. Aucun changement client nécessaire.
 
-## 3. Décisions (prescrites, à confirmer §10)
+## 3. Décisions (tranchées §10 le 2026-11-27 — validation opérateur)
 
 1. **La route `/api/job-match` honore `CV_CONTEXT_SOURCE`** (stratégie A, cadrée le 2026-11-27) :
    - `'cag'` (défaut) — contexte construit avec `buildCvContextBlock(getCVContext())` ; **aucun appel** `searchDocuments`, aucun embedding, aucune dépendance Supabase au trajet nominal. Le `503 RAG_UNAVAILABLE` devient inatteignable dans ce mode.
@@ -99,11 +99,11 @@ Aucune mesure coût/latence n'est prise dans ce ticket (taille S, pas de banc). 
 - Le gain éventuel de prefix cache (bloc CV stable) n'est **pas** promis : mesurable plus tard avec `scripts/measure-cache.mjs` si arbitrage nécessaire, sans conditionner ce ticket.
 - La qualité d'analyse CAG vs RAG (verification 5) est un jugement humain manuel — les scripts du repo ne l'automatisent pas (déjà le cas pour le chat — `docs/cag-limits.md`, section « Validation workflow », étape 5).
 
-## 10. Questions ouvertes — à trancher avant implémentation
+## 10. Questions ouvertes — tranchées le 2026-11-27 (validation opérateur)
 
-1. **Bloc CV en mode `cag`** : décision 2 propose de réutiliser `buildCvContextBlock()` (bloc « CANDIDATE CV » du chat) plutôt que le format inline actuel « USER CV INFORMATION [n] ». Confirmer — cela unifie la composition mais rend le prompt job-match différent de sa forme actuelle (le smoke miroir s'aligne, criterion 2).
-2. **Message d'erreur en cas d'échec de lecture du CV (`cag`)** : aujourd'hui le `catch` global répond `500 { errorCode: 'SERVER' }` générique. Faut-il un message dédié (ex. `CV_UNAVAILABLE`) ou le générique suffit ? La proposition reste le générique (pas de nouveau code côté client, taille S), mais c'est arbitrable.
-3. **Env locale Supabase obsolète** : le `.env.local` pointe vers un projet supprimé (`NXDOMAIN` confirmé le 2026-11-27). Ce ticket rend la correction non bloquante pour le développement nominal (`cag`) ; faut-il aussi ouvrir un ticket séparé pour restaurer/provisionner un projet Supabase (utile seulement pour l'option `rag` et le RAG comparatif de `docs/cag-limits.md`) ?
+1. **Bloc CV en mode `cag`** : décision 2 propose de réutiliser `buildCvContextBlock()` (bloc « CANDIDATE CV » du chat) plutôt que le format inline actuel « USER CV INFORMATION [n] ». Confirmer — cela unifie la composition mais rend le prompt job-match différent de sa forme actuelle (le smoke miroir s'aligne, criterion 2). **→ TRANCHÉ : bloc du chat réutilisé (décision 2 confirmée).**
+2. **Message d'erreur en cas d'échec de lecture du CV (`cag`)** : aujourd'hui le `catch` global répond `500 { errorCode: 'SERVER' }` générique. Faut-il un message dédié (ex. `CV_UNAVAILABLE`) ou le générique suffit ? La proposition reste le générique (pas de nouveau code côté client, taille S), mais c'est arbitrable. **→ TRANCHÉ : `500 { errorCode: 'SERVER' }` générique (catch global), aucun code client nouveau.**
+3. **Env locale Supabase obsolète** : le `.env.local` pointe vers un projet supprimé (`NXDOMAIN` confirmé le 2026-11-27). Ce ticket rend la correction non bloquante pour le développement nominal (`cag`) ; faut-il aussi ouvrir un ticket séparé pour restaurer/provisionner un projet Supabase (utile seulement pour l'option `rag` et le RAG comparatif de `docs/cag-limits.md`) ? **→ TRANCHÉ : ticket séparé ouvert au backlog — `INFRA-12` (provisionner un projet Supabase neuf pour l'option `rag`), non bloquant pour ARCH-001.**
 
 ## Traçabilité de revue
 

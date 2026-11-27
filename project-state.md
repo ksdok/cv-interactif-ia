@@ -70,6 +70,7 @@ Les tickets suivants disposent désormais d’une spec dédiée dans `docs/backl
 - `SEC-002` → `docs/backlog/SEC-002-standard-security-headers-spec.md`
 - `SEC-005` → `docs/backlog/SEC-005-supabase-service-key-fail-fast-spec.md`
 - `SEC-001` → `docs/backlog/SEC-001-content-security-policy-spec.md`
+- `ARCH-001` → `docs/backlog/ARCH-001-job-match-cag-context-spec.md` (VALIDÉE 2026-11-27)
 - `PERF-001` → `docs/backlog/PERF-001-jobmatcher-dynamic-import-spec.md`
 - `SEC-004` → `docs/backlog/SEC-004-rate-limit-cleanup-spec.md`
 - `OBS-002` → `docs/backlog/OBS-002-health-check-endpoint-spec.md`
@@ -446,12 +447,15 @@ le corps du commit.
 - ⬜ Ouverts : GEO-09 (off-page, continu), INFRA-11 (contact@kimsandok.com)
 
 ### 🏛️ Architecture
-- [ ] **ARCH-001 — `/api/job-match` suit `CV_CONTEXT_SOURCE` : suppression du trajet Supabase nominal** `S` — **PROPOSÉE** (2026-11-27, pending validation utilisateur)
+- [ ] **ARCH-001 — `/api/job-match` suit `CV_CONTEXT_SOURCE` : suppression du trajet Supabase nominal** `S` — **VALIDÉE** (2026-11-27, opérateur ; les 3 questions §10 tranchées à la validation — prête pour `/dev`, statut livrée à basculer après livraison)
   - Constat : le job matcher est le seul endpoint inconditionnellement dépendant de Supabase (`app/api/job-match/route.ts:184`) ; prod déjà HS le 2026-09-28 (BUG-010) et env locale morte (URL `.env.local` → NXDOMAIN, 2026-11-27) alors que le chat tourne (CAG).
   - Décision proposée : honorer `CV_CONTEXT_SOURCE` comme `/api/chat` (stratégie A cadrée avec l'opérateur) — `cag` (défaut) → bloc CV complet via `buildCvContextBlock(getCVContext())` (format du chat réutilisé plutôt qu'une variante inline — §10 Q1 à confirmer), zéro appel Supabase ; `rag` → comportement actuel + 503 `RAG_UNAVAILABLE` préservé. RAG/Supabase **non supprimés** (option documentée).
   - Périmètre : route + scripts de fumée (`smoke-job-match.mjs` prompt miroir **par import** de `buildCvContextBlock` + proses d'en-tête dont « Déviation assumée » ; `smoke-job-match-route.mjs` sans Supabase en `cag`, proses alignées sur le dispatch) + docs (README, architecture.md, `docs/features/JOB_MATCHER.md` — erreurs préexistantes du doc explicitement hors scope —, cag-limits.md, `CONTEXT.md` §1 bullet Job Matcher — ratification opérateur avec le ticket, convention §5-5) ; aucun changement client (`RAG_UNAVAILABLE` reste mappé).
   - Revue : spec-reviewer GLM (contexte frais) 3 cycles — cycle 1 : 1 majeur + 2 mineurs + 1 suggestion ; re-cycles 1 et 2 : mineurs/suggestions uniquement ; **tous les findings appliqués** (aucun refusé ; l'amendement `\n\n\n\n` du cycle 1, perdu à l'édition, réappliqué et retracé) → 0 bloquant / 0 majeur restant (traçabilité dans la spec, section « Traçabilité de revue »). Verdict littéral « VALIDÉE » non prononcé — arbitrage opérateur : documentation consignée sans bascule de statut.
-  - Spec : `docs/backlog/ARCH-001-job-match-cag-context-spec.md` (base `main` @ `a348a53` ; 3 questions ouvertes §10 à trancher avant implémentation)
+  - Spec : `docs/backlog/ARCH-001-job-match-cag-context-spec.md` (base `main` @ `a348a53` ; §10 tranché le 2026-11-27 — bloc du chat réutilisé, 500 `SERVER` générique, provisionnement Supabase reporté à INFRA-12)
+- [ ] **INFRA-12 — Provisionner un projet Supabase neuf pour l'option `rag`** `LOW` — **PROPOSÉE** (2026-11-27)
+  - Issue du §10 (Q3) de la spec ARCH-001 : `.env.local` pointe vers un projet supprimé (NXDOMAIN, 2026-11-27). L'option `CV_CONTEXT_SOURCE = 'rag'` (chat + job-match) et le comparatif RAG de `docs/cag-limits.md` restent indisponibles jusqu'à provisionnement.
+  - Non bloquant pour ARCH-001 (trajet nominal `cag` sans Supabase).
 
 ---
 
