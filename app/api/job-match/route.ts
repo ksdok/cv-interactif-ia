@@ -210,7 +210,7 @@ export async function POST(req: Request) {
       }
 
       console.log(`Retrieved ${cvSnippets.length} CV snippets`)
-      cvContext = 'USER CV INFORMATION:'
+      cvContext = 'USER CV INFORMATION:\n'
       interface CVDocument {
         content?: string
       }
