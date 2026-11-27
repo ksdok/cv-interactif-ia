@@ -445,6 +445,14 @@ le corps du commit.
 - ⛔ SEO-05 (FAQ + schema FAQPage) abandonné — rich result déprécié par Google (mai 2026)
 - ⬜ Ouverts : GEO-09 (off-page, continu), INFRA-11 (contact@kimsandok.com)
 
+### 🏛️ Architecture
+- [ ] **ARCH-001 — `/api/job-match` suit `CV_CONTEXT_SOURCE` : suppression du trajet Supabase nominal** `S` — **PROPOSÉE** (2026-11-27, pending validation utilisateur)
+  - Constat : le job matcher est le seul endpoint inconditionnellement dépendant de Supabase (`app/api/job-match/route.ts:184`) ; prod déjà HS le 2026-09-28 (BUG-010) et env locale morte (URL `.env.local` → NXDOMAIN, 2026-11-27) alors que le chat tourne (CAG).
+  - Décision proposée : honorer `CV_CONTEXT_SOURCE` comme `/api/chat` (stratégie A cadrée avec l'opérateur) — `cag` (défaut) → bloc CV complet via `buildCvContextBlock(getCVContext())` (format du chat réutilisé plutôt qu'une variante inline — §10 Q1 à confirmer), zéro appel Supabase ; `rag` → comportement actuel + 503 `RAG_UNAVAILABLE` préservé. RAG/Supabase **non supprimés** (option documentée).
+  - Périmètre : route + scripts de fumée (`smoke-job-match.mjs` prompt miroir **par import** de `buildCvContextBlock` + proses d'en-tête dont « Déviation assumée » ; `smoke-job-match-route.mjs` sans Supabase en `cag`, proses alignées sur le dispatch) + docs (README, architecture.md, `docs/features/JOB_MATCHER.md` — erreurs préexistantes du doc explicitement hors scope —, cag-limits.md, `CONTEXT.md` §1 bullet Job Matcher — ratification opérateur avec le ticket, convention §5-5) ; aucun changement client (`RAG_UNAVAILABLE` reste mappé).
+  - Revue : spec-reviewer GLM (contexte frais) 3 cycles — cycle 1 : 1 majeur + 2 mineurs + 1 suggestion ; re-cycles 1 et 2 : mineurs/suggestions uniquement ; **tous les findings appliqués** (aucun refusé ; l'amendement `\n\n\n\n` du cycle 1, perdu à l'édition, réappliqué et retracé) → 0 bloquant / 0 majeur restant (traçabilité dans la spec, section « Traçabilité de revue »). Verdict littéral « VALIDÉE » non prononcé — arbitrage opérateur : documentation consignée sans bascule de statut.
+  - Spec : `docs/backlog/ARCH-001-job-match-cag-context-spec.md` (base `main` @ `a348a53` ; 3 questions ouvertes §10 à trancher avant implémentation)
+
 ---
 
 ## Terminé ✅
