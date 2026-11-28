@@ -32,7 +32,7 @@ Token estimate uses the conservative `chars / 4` approximation.
 
 | Provider | Model | Context window | Current CV impact |
 |---|---|---:|---:|
-| Gemini | Gemini 3.5 Flash | ~1M tokens | negligible |
+| Gemini | Gemini 3.8 Flash | ~1M tokens | negligible |
 | OpenAI | GPT-6 Luna | ~1.05M tokens (max input 922K) | negligible |
 
 The current CV is far below both model context windows.

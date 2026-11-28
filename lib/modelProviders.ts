@@ -6,7 +6,7 @@
  */
 
 import OpenAI from 'openai'
-import { GoogleGenAI, type GenerateContentResponse } from '@google/genai'
+import { GoogleGenAI, ThinkingLevel, type GenerateContentResponse } from '@google/genai'
 import {
   ACTIVE_PROVIDER,
   FALLBACK_ORDER,
@@ -99,10 +99,17 @@ async function callGemini(messages: ChatMessage[], system: string): Promise<stri
 
   // MODEL-003 (décision 1) : `chats.create` + `sendMessage` est le pendant
   // direct de `getGenerativeModel` + `startChat` + `sendMessage`.
+  // MODEL-005 (décision 2) : thinking épinglé à `LOW` — le fallback est un chemin
+  // de latence et de dépannage (chat temps réel + job-match), pas de raisonnement
+  // profond ; le défaut `medium` de 3.8 consommerait des tokens de thinking
+  // facturés au prix de sortie. `minimal` n'est PAS supporté par 3.8 (erreur).
   const chat = gemini.chats.create({
     model: config.model,
     history,
-    config: { systemInstruction: system },
+    config: {
+      systemInstruction: system,
+      thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+    },
   })
   const response = await chat.sendMessage({ message: lastMessage })
 
@@ -181,9 +188,17 @@ async function* callGeminiStream(
   // MODEL-003 : `abortSignal` voyage dans le config **per-request**, qui ne
   // fusionne PAS avec le config chat-level (piège de la spec) — `systemInstruction`
   // est donc répété ici au lieu d'être hérité.
+  // MODEL-005 (décision 2) : `thinkingConfig` est répété ici pour la même raison —
+  // c'est le SEUL config effectif de ce chemin, il écrase le chat-level. Le
+  // `chats.create` ci-dessus reste donc volontairement inchangé (y ajouter
+  // `thinkingConfig` serait du code mort).
   const stream = await chat.sendMessageStream({
     message: lastMessage,
-    config: { systemInstruction: system, abortSignal: signal },
+    config: {
+      systemInstruction: system,
+      abortSignal: signal,
+      thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+    },
   })
 
   // MODEL-003 (décision 4) : l'ancien `sendMessageStream` exposait `{ stream,

@@ -17,7 +17,7 @@ CV interactif bilingue (FR/EN) avec chat IA (« Nicky ») et job matcher, déplo
 
 - **Framework** : Next.js 16 (App Router, Turbopack), React 19, TypeScript strict
 - **Styling** : Tailwind CSS 4, design éditorial monochrome (tokens dans `app/globals.css`)
-- **IA** : multi-provider avec fallback — OpenAI (actif, GPT-6 Luna, `reasoning_effort: none`) → Gemini 3.5 Flash
+- **IA** : multi-provider avec fallback — OpenAI (actif, GPT-6 Luna, `reasoning_effort: none`) → Gemini 3.8 Flash (thinking épinglé `ThinkingLevel.LOW`, MODEL-005)
 - **Contexte chat** : CAG par défaut (CV complet injecté depuis `data/cv.md`), RAG optionnel — switch `CV_CONTEXT_SOURCE` partagé par `/api/chat` **et** `/api/job-match`
 - **RAG / embeddings** : Supabase (pgvector) + OpenAI `text-embedding-3-small`
 - **i18n** : routing `app/[lang]/` + dictionnaires maison `lib/i18n/` (pas de next-intl)
