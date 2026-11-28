@@ -141,3 +141,44 @@ Détail cycle 1 :
 1. **Montée `tsconfig.target`** (défaut **proposé**, à confirmer) : strict minimum — ne toucher que si le type-check échoue, motivation tracée sinon. Alternative proactive : ES2018 aligné sur la doc du SDK.
 2. **Ordre de livraison** : MODEL-005 d'abord (recommandé §2, décision 3), ou MODEL-006 d'abord ? Si MODEL-006 part en premier : smoke préalable de `gemini-3.5-flash` sur l'API `v1` du SDK 3.x (§4.2) et rollback `apiVersion: 'v1beta'` documenté, ou MODEL-005 rendu prérequis.
 3. **Fenêtre** : livrer MODEL-006 avant le 1ᵉʳ janvier 2027 (bascule tarifaire du modèle traité par MODEL-005) ou est-il acceptable de séparer davantage ? (La fenêtre tarifaire est sans impact technique ; l'ordre de livraison et le fichier partagé restent cadrés en §2, décision 3 et §4.2.)
+
+## 14. Livraison
+
+**Statut** : **livraison partielle** — code livré, clôture conditionnée au smoke prod post-merge du §8.3 (pattern PRIV-001 / MODEL-005). Validation de la spec par l'opérateur : 2026-11-28.
+*(Section numérotée 14 : le §13 du document est déjà occupé par les questions ouvertes ; placement et contenu calqués sur `MODEL-005-gemini-fallback-model-spec.md` §14.)*
+
+**Branche et commits** : `model-006-model-sdk-upgrades`, créée depuis `main` @ `f68c2c2`.
+
+| Commit | Message | Empreinte |
+| --- | --- | --- |
+| `5f28818` | `feat(MODEL-006)` — montée SDK IA `openai` 7.65.0 + `@google/genai` 3.6.1 | 2 fichiers, +412/−413 (`package.json` +2/−2, `package-lock.json` +410/−411) |
+
+**Contenu livré** : `package.json` (pins exacts `"openai": "7.65.0"` `:28` et `"@google/genai": "3.6.1"` `:22`, convention SEC-006 — décision 2) ; `package-lock.json` régénéré (`npm install` puis `npm audit fix` **sans `--force`**, §5). **Aucune adaptation de code** : `lib/modelProviders.ts`, `lib/rag.ts` et `tsconfig.json` (target **ES2017 conservé**) sont byte-identiques à `main`, comme `README.md` et `architecture.md` (aucune version de SDK citée). Diff cumulé `main...branche` vérifié (drift nᵒ 7 de revue) : le `thinkingConfig: { thinkingLevel: ThinkingLevel.LOW }` épinglé par MODEL-005 survit **intact** dans les 2 chemins Gemini (vérifié en runtime). §4.1a re-vérifié sur le SDK 7 : l'index `Parameters<typeof openai.chat.completions.create>[0]['reasoning_effort']` reste **valide** (surcharges non invalidantes) et l'union `ReasoningEffort` inclut désormais `'none' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max' | null` → **cast conservé tel quel** (§7 non-goal respecté). **Aucun test ajouté** (baseline inchangée, attendu).
+
+**Résumé de revue** — glm-reviewer, contexte frais, read-only, **1 cycle** : **PROPRE** — 0 bloquant / 0 majeur / 1 mineur / 2 suggestions, **tous reportés, aucun appliqué** (règle opérateur : n'appliquer que bloquant/majeur) :
+
+1. **nᵒ 1 mineur** — commentaires résiduels dans `lib/modelProviders.ts:25` et `:60` citant `@google/genai@2.24.0` / `openai@6.7.0`, et le commentaire sur `'none'` « absent de l'union » devenu **faux** sur le SDK 7 (§4.1b). **Non appliqué dans MODEL-006** par arbitrage : éditer ces lignes violerait le §6.3 (diff limité aux 2 fichiers) et le diff cumulé MODEL-005 → **ticket de nettoyage séparé à ouvrir**.
+2. **nᵒ 2 suggestion** — downgrade intra-major transitif `@sentry/webpack-plugin` 5.4.0 → 5.3.0 non tracé dans le corps du commit (parent `@sentry/nextjs` inchangé, **0 vuln**) → reporté au ticket Sentry dédié.
+3. **nᵒ 3 suggestion** — la spec porte encore « baseline actuelle : 0, SEC-006 » (§5) et « 0 vulnérabilité » (§6.2), **périmée** par le drift d'advisories (voir escalade 1) → toute édition d'une spec **VALIDÉE** = décision opérateur, **non traitée** dans ce cycle.
+
+Réserve de périmètre déclarée par le reviewer : pas de shell chez lui, diff fourni par l'orchestrateur ; les verdicts runtime sont tracés au commit, **non re-exécutés** par le reviewer.
+
+**Verdicts de tests mesurés** (session du 2026-11-28) :
+
+- lint **0/0**, type-check **exit 0** (**sans toucher `tsconfig.json`** — `target` ES2017 conservé, Q1 tranchée par le strict minimum), `npm test` **108/108 (7 fichiers, 188 ms)** — baseline inchangée, **0 test ajouté**, `lib/__tests__/rag.test.ts` vert **sans édition du mock** (critère 6), build secret-free **exit 0 (16 pages)**.
+- Critère 1 — `package.json` pinne exactement `openai@7.65.0` + `@google/genai@3.6.1`, `npm ls` cohérent, aucune occurrence résiduelle des anciennes versions.
+- Critère 4 — smoke fallback forcé (`OPENAI_API_KEY=sk-invalide` + `GEMINI_API_KEY` réelle) : `node scripts/validate-cag.mjs --mode cag` **9/9** POST `200` NDJSON streaming via `gemini-3.8-flash`, **9 lignes `Gemini usage (stream)`** et **9 `Provider fallback used`** ; `node scripts/smoke-job-match-route.mjs` **2/2** `200` via `callGemini` **non-stream** — couverture que MODEL-005 n'avait pas (le chemin non-stream de `callGemini` est désormais exercé).
+- Critère 5 — `node scripts/measure-cache.mjs` **5/5 runs `200`**, cache implicite **constaté** sur **4/5** (`cachedContentTokenCount` 780 sur 2 809 tokens de prompt) — **constat brut, jamais optimisé ni promis** (§7 / piège §9 `CONTEXT.md`).
+- Critère 6 — `scripts/bench-models.mjs` **1 run fr OK** (TTFT 793 ms, coût $0,000064) et `scripts/smoke-job-match.mjs` **1 run fr OK** (96 % de match, reasoning 0) : aucun défaut d'import ni de signature sur les `.mjs`.
+- Critère 3 — `tsconfig.target` **non monté** → le diff reste limité aux 2 fichiers (critère §6.3 OK par défaut).
+
+**Escalades coder et résolutions** :
+
+1. **Drift de baseline `npm audit`** — le « baseline actuelle : 0, SEC-006 » du §5 était **périmé** : baseline ré-auditée à froid sur `main@f68c2c2` = **19 vulnérabilités** (15 modérées / 3 hautes / 1 critique), advisories publiées depuis le snapshot du 2026-09-28. Après pins + `npm install` + `npm audit fix` sans `--force` : **6 vulnérabilités** (5 modérées / 1 critique) → net **−13**, **0 vulnérabilité introduite par le ticket**. Restent 6 hors scope §5 : `next` 16.3.6 → 16.4.6 (1 critique) et la chaîne `@sentry/nextjs` 10.75.3 (5 modérées). **Arbitrage parent (2026-11-28) : « écart tracé, pas de correctif »** — le critère §6.2 n'est pas atteint par **drift de baseline**, pas par régression ; correctif = tickets dédiés (`next` 16.4.6, `@sentry/nextjs` 10.78.0) **hors MODEL-006**.
+2. **Bumps majeurs transitifs** — 4 bumps majeurs transitifs **dev-only** (`minimatch` 9 → 11, `brace-expansion` 2 → 5, `obug` 2 → 3, `why-is-node-running` 2 → 3), tous vérifiés `"dev": true` → revus manuellement (§9). **Runtime inchangé** : `next` 16.3.6, `@sentry/nextjs` 10.75.3, `react` 19.2.0.
+
+**Risques résiduels reportés** (aucun blocage) : les findings de revue restent **ouverts** (commentaires périmés `lib/modelProviders.ts:25,60`, traçage du downgrade `@sentry/webpack-plugin`, « baseline 0 » de la spec §5/§6.2) — nettoyage documentaire et correctifs de sécurité applicative = tickets séparés, volontairement hors périmètre ; smoke **mono-turn** (conformité multi-turn non re-prouvée, héritée de MODEL-005 Q3) ; aucun test automatique ajouté pour couvrir les SDK montés (la non-régression repose sur les smokes du critère 4-6).
+
+**État git** : à l'heure du doc-writer, branche `model-006-model-sdk-upgrades` locale @ `5f28818`, `main` local @ `f68c2c2` — **rien poussé, rien déployé**. État attendu en fin de cycle (orchestrateur) : commit docs séparé sur la branche, merge `--no-ff` sur `main`, push `origin/main`, déploiement Vercel automatique au push (hors action manuelle), branche locale conservée si non poussée / supprimée si poussée ; l'état final réellement constaté est celui du parent.
+
+**Clôture** : le ticket **ne se coche pas** — « cycle livré sans validation d'exécution (PROC-007) » : le smoke prod post-merge du §8.3 (`/api/health` 200, POST `/api/chat` 200 streaming, absence de `Provider fallback used` non intenté dans Sentry) reste à l'opérateur.
