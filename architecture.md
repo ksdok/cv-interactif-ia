@@ -6,7 +6,7 @@
 > conventions non négociables. Les détails opérationnels (commandes, pièges, workflow tickets)
 > restent dans `CONTEXT.md`.
 >
-> Dernière mise à jour : 2026-09-25
+> Dernière mise à jour : 2026-11-28
 
 ---
 
