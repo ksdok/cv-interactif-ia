@@ -31,7 +31,7 @@ Live: [kimsandok.com](https://kimsandok.com) (canonical) · [cv-interactif-ia.ve
 | Framework | Next.js 16 (App Router, Turbopack) |
 | Language | TypeScript |
 | Styling | Tailwind CSS 4 |
-| AI Providers | OpenAI GPT-6 Luna (fallback: Google Gemini 3.5 Flash) |
+| AI Providers | OpenAI GPT-6 Luna (fallback: Google Gemini 3.8 Flash) |
 | Model routing | `lib/modelConfig.ts` — `MODEL_CONFIG.openai.model`, `reasoning_effort` pinned to `none` in `lib/modelProviders.ts` (MODEL-004) |
 | Chat context | CAG from `data/cv.md` by default; RAG fallback via Supabase |
 | Embeddings | OpenAI `text-embedding-3-small` for RAG/job-match |
@@ -107,7 +107,7 @@ export const FALLBACK_ORDER: Provider[] = ['gemini']
 
 export const MODEL_CONFIG = {
   openai: { model: 'gpt-6-luna', maxTokens: 1024 },   // chat **and** job-match
-  gemini: { model: 'gemini-3.5-flash', maxTokens: 1024 },
+  gemini: { model: 'gemini-3.8-flash', maxTokens: 1024 },
 }
 ```
 

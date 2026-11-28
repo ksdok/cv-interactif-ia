@@ -32,7 +32,7 @@ Token estimate uses the conservative `chars / 4` approximation.
 
 | Provider | Model | Context window | Current CV impact |
 |---|---|---:|---:|
-| Gemini | Gemini 3.5 Flash | ~1M tokens | negligible |
+| Gemini | Gemini 3.8 Flash | ~1M tokens | negligible |
 | OpenAI | GPT-6 Luna | ~1.05M tokens (max input 922K) | negligible |
 
 The current CV is far below both model context windows.
@@ -50,8 +50,11 @@ The current CV is far below both model context windows.
 Runtime validation on the 2026-06-22 baseline (CV ~1,848 tokens) showed Gemini
 `promptTokenCount` around 1,951 tokens with no `cachedContentTokenCount` over 5
 repeated runs. The prefix has since grown above the ~2,048 threshold
-(~2,643 estimated), so Gemini caching may now engage — still **unconfirmed**;
-re-run `node scripts/measure-cache.mjs` before promising Gemini savings. OpenAI
+(~2,643 estimated), so Gemini caching may engage. **Observed** on
+`gemini-3.8-flash` during the MODEL-005 smoke (2026-11-28): implicit cache
+engaged on 4/5 runs (780 cached of 2,809 prompt tokens), latency 3,305 → 2,271 ms
+(−31 %) — a raw single-session measurement, never optimised nor promised; re-run
+`node scripts/measure-cache.mjs` before promising Gemini savings in production. OpenAI
 remains confirmed: 5/5 hits, 1,280 cached tokens (2026-06-22, mono-language),
 6/6 hits, 2,304 cached tokens (2026-09-23, alternating fr/en — shared
 persona + CV prefix, see GEO-08g), and 36/36 hits, ~2,739 cached tokens

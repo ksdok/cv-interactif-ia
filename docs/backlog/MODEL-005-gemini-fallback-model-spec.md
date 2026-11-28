@@ -127,3 +127,38 @@ Revue `spec-reviewer` (ollama-cloud/hy4, contexte frais, read-only) — **cycle 
 1. **Contingence épinglage — au cas où le smoke rejette `ThinkingLevel.LOW`** (la décision 2 = épingler `LOW` reste fermée) : faut-il retirer l'épinglage (fallback sur défaut `medium`) ou tenter une autre valeur ? Le `medium` (défaut 3.8) est la seule chute en douceur documentée.
 2. **Confirmation de la cible 3.8 avec les tarifs** : l'arbitrage initial (2026-11-28) a précédé la vérification des tarifs. Confirmer `gemini-3.8-flash` sachant que son prix double au 1ᵉʳ janvier 2027 ($1.50/$7.50 au lieu de $0.75/$3.75) — alternative `gemini-3.6-flash` (remplacement direct cité par Google) dont les tarifs n'ont pas été relevés dans cette passe. Sans arbitrage contraire, la **décision 1** (3.8) tient.
 3. **Étendue du smoke** : mono-turn suffisant (critères 3-4) ou ajouter la preuve multi-turn (§10) ?
+
+## 14. Livraison
+
+**Statut** : **livraison partielle** — code livré, clôture conditionnée au smoke prod post-merge du §8.3 (pattern PRIV-001). Validation de la spec par l'opérateur : 2026-11-28.
+*(Section numérotée 14 : le §13 du document est déjà occupé par les questions ouvertes ; placement et contenu calqués sur `ARCH-001-…-spec.md` §13.)*
+
+**Branche et commits** : `model-005-gemini-fallback-38`, créée depuis `main` @ `f0fda51`.
+
+| Commit | Message | Empreinte |
+| --- | --- | --- |
+| `b5a3fff` | `feat(MODEL-005)` — fallback Gemini 3.8 Flash + thinking épinglé LOW | 5 fichiers, +38/−8 |
+
+**Contenu livré** : `lib/modelConfig.ts` (+17/−1 — `MODEL_CONFIG.gemini.model` → `'gemini-3.8-flash'` + commentaire de traçage date/source/rollback au gabarit MODEL-004) ; `lib/modelProviders.ts` (+21/−3 — import de valeurs `ThinkingLevel` (`:9`) et **exactement 2** `thinkingConfig: { thinkingLevel: ThinkingLevel.LOW }` : config chat-level `callGemini` (`:111`) et config per-request `callGeminiStream` (`:200`) ; `chats.create` du streaming (`:180-183`) inchangé) ; `README.md` (`:34`, `:110`) ; `architecture.md` (`:20`) ; `docs/cag-limits.md` (`:35`). Aucun test ajouté : aucun test ne couvre `modelProviders`/`MODEL_CONFIG` (assumé, §12/F10) — la non-régression repose sur le smoke.
+
+**Résumé de revue** — glm-reviewer, contexte frais, read-only, **1 cycle** : **PROPRE** — 0 bloquant / 0 majeur / 0 mineur / 0 suggestion, **aucun finding reporté** (rien à reporter). Réserve de périmètre déclarée par le reviewer : il a travaillé sur le diff littéral `main...branche` fourni par l'orchestrateur (pas de shell git chez lui), donc revue partielle sur l'« avant ». Risques résiduels **mentionnés, non findings** : (a) smoke mono-turn — conformité multi-turn de `history` sur 3.8 non prouvée (Q3, §10) ; (b) absence de tests automatisés couvrant le code modifié (assumée par la spec).
+
+**Verdicts de tests mesurés** (session du 2026-11-28) :
+
+- lint **0/0**, type-check **exit 0**, `npm test` **108/108 (7 fichiers, 193 ms)** — baseline inchangée, **0 test ajouté**, build secret-free **exit 0 (16 pages)**.
+- Critère 3 — smoke fallback forcé (`OPENAI_API_KEY=sk-invalide` + `GEMINI_API_KEY` réelle), `node scripts/validate-cag.mjs --mode cag` : **9/9** POST `200` NDJSON (fidélité 4/4, **2/2 hors-sujet refusés**), logs `Streaming with provider: gemini (model: gemini-3.8-flash)` ×9 et `Gemini usage (stream)` ×9 (`promptTokenCount: 2809`).
+- Critère 4 — `node scripts/smoke-job-match-route.mjs` : **2/2** (`200`, `overallMatch` 96 %/96 %), log `Trying provider: gemini (model: gemini-3.8-flash)` ×2.
+- Critère 5 — `node scripts/measure-cache.mjs` (mode par défaut, sans `--use-existing-server`) : **5/5 runs `200`** en fallback 3.8, **`cachedContentTokenCount: 780` sur 4/5 runs** (prompt 2 809 tokens), latence 3 305 → 2 271 ms (**−31 %**). Rapports dans `scripts/results/` (gitignoré). **Constat brut, jamais optimisé ni promis** (§4/§6.5).
+- **Contingence §9/Q1 non déclenchée** : `ThinkingLevel.LOW` **accepté par l'API** au runtime — aucun retrait d'épinglage, `medium` non utilisé.
+
+**Escalades coder et résolutions** :
+
+1. **Contradiction interne de la spec** — critère 1 (`grep = 0`) vs §5 exigeant un commentaire de traçage/rollback au gabarit MODEL-004, qui nomme forcément l'ancien modèle. Arbitrage parent **option A** : les 3 occurrences restent dans les commentaires `lib/modelConfig.ts:43/:44/:54`, exception documentée dans le corps du commit (« 0 occurrence hors commentaires de traçage/rollback ») ; reversion des lignes doc « History » non demandées.
+2. **Conflit de port dev** — smoke exécuté en **worktree jetable** `/tmp/m005-smoke` sur le port **:3100** (`:3000` tenu par un `next dev` préexistant et Next 16 refusant un 2ᵉ serveur de dev) ; les 5 fichiers du worktree sont `cmp` byte-identiques à la branche ; port libéré et worktree supprimé. Un premier lancer de `smoke-job-match-route.mjs` sans `--base` a touché le serveur :3000 (2 requêtes du pool rate-limit, aucun effet sur le code).
+3. **Constat cache Gemini** — `cachedContentTokenCount` renseigné sur `gemini-3.8-flash` : le cache implicite **s'exerce** sur ce modèle, ce qui **infirme** la trace « cache Gemini toujours non confirmé » (MODEL-003). Constat documenté, jamais transformé en promesse d'optimisation (§4/§6.5) ; reformulé dans `CONTEXT.md` §9 et `docs/cag-limits.md` à la livraison.
+
+**Risques résiduels reportés** (aucun blocage) : preuve multi-turn absente (Q3 ouverte) ; aucun test automatisé sur le code modifié (§12/F10) ; tarifs 3.8 doublés au 1ᵉʳ janvier 2027 (Q2, sans impact technique).
+
+**État git** : à l'heure du doc-writer, branche `model-005-gemini-fallback-38` locale @ `b5a3fff`, `main` local @ `f0fda51` — **rien poussé, rien déployé**. État attendu en fin de cycle (orchestrateur) : commit docs séparé sur la branche, merge `--no-ff` sur `main`, push `origin/main`, déploiement Vercel automatique au push (hors action manuelle), branche locale conservée si non poussée / supprimée si poussée ; l'état final réellement constaté est celui du parent.
+
+**Clôture** : le ticket **ne se coche pas** — « cycle livré sans validation d'exécution (PROC-007) » : le smoke prod post-merge du §8.3 (`/api/health` 200, POST `/api/chat` 200 streaming nominal, **absence** de `Provider fallback used` dans Sentry) reste à l'opérateur.
