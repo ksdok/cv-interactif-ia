@@ -1,7 +1,7 @@
 # MODEL-006 — Montée des SDK IA : `openai` 6.7.0 → 7.65.0 et `@google/genai` 2.24.0 → 3.6.1
 
-> **Statut : PROPOSÉE — pending validation utilisateur (2026-11-28)**
-> Ticket : **MODEL-006** · Date : 2026-11-28 · Backlog : `project-state.md` (entrée PROPOSÉE existante, section « Configuration modèles ») · Base de code : `cv-interactif-ia@main` (commit `097b21a`)
+> **Statut : VALIDÉE — opérateur 2026-11-28**
+> Ticket : **MODEL-006** · Date : 2026-11-28 · Backlog : `project-state.md` (entrée VALIDÉE, section « Configuration modèles ») · Base de code : `cv-interactif-ia@main` (commit `097b21a`) · Revue : spec-reviewer 3 cycles, 0 bloquant / 0 majeur, amendements finaux appliqués verbatim sur accord explicite du reviewer
 
 ## 1. Problème
 

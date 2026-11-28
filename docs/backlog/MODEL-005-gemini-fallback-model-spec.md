@@ -1,7 +1,7 @@
 # MODEL-005 — Bascule du fallback Gemini : `gemini-3.5-flash` (déprécié) → `gemini-3.8-flash` + épinglage du niveau de thinking
 
-> **Statut : PROPOSÉE — pending validation utilisateur (2026-11-28)**
-> Ticket : **MODEL-005** · Date : 2026-11-28 · Backlog : `project-state.md` (entrée PROPOSÉE existante, section « Configuration modèles ») · Base de code : `cv-interactif-ia@main` (commit `097b21a`)
+> **Statut : VALIDÉE — opérateur 2026-11-28**
+> Ticket : **MODEL-005** · Date : 2026-11-28 · Backlog : `project-state.md` (entrée VALIDÉE, section « Configuration modèles ») · Base de code : `cv-interactif-ia@main` (commit `097b21a`) · Revue : spec-reviewer (ollama-cloud/hy4, contexte frais) 3 cycles → **VALIDÉE**
 
 ## 1. Problème
 
